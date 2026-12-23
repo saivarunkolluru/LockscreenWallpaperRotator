@@ -21,8 +21,8 @@ enum class TargetScreen(val label: String, val subtitle: String) {
 }
 
 enum class SwitchFrequency(val label: String, val subtitle: String) {
-    EVERY_SCREEN_LOCK("Every Screen Lock", "Updates immediately when the screen turns off"),
-    EVERY_UNLOCK("Every Unlock", "Updates right after you unlock your device"),
+    EVERY_SCREEN_LOCK("Every Screen Lock", "Instant pre-rendered swap when the screen turns off"),
+    EVERY_UNLOCK("Every Unlock (Zero Flash)", "Swaps silently while unlocked so waking never flashes"),
     TIMED_INTERVAL("Timed Interval", "Rotates on a schedule in the background");
 
     companion object {

@@ -74,6 +74,9 @@ class WallpaperRepository(
             }
         }
 
+        if (added > 0) {
+            wallpaperEngine.invalidatePrepared()
+        }
         return ImportSummary(addedCount = added, skippedDuplicates = duplicates, failedCount = failed)
     }
 
@@ -98,6 +101,9 @@ class WallpaperRepository(
             )
             added++
         }
+        if (added > 0) {
+            wallpaperEngine.invalidatePrepared()
+        }
         return added
     }
 
@@ -109,30 +115,55 @@ class WallpaperRepository(
         // Re-normalize sort order indices cleanly
         val remaining = wallpaperDao.getAll()
         wallpaperDao.reorderWallpapers(remaining.map { it.id })
+        wallpaperEngine.invalidatePrepared()
     }
 
     suspend fun reorderWallpapers(orderedIds: List<Long>) {
         wallpaperDao.reorderWallpapers(orderedIds)
+        wallpaperEngine.invalidatePrepared()
     }
 
     suspend fun updateCropMode(wallpaperId: Long, cropMode: WallpaperCropMode) {
         wallpaperDao.updateCropMode(wallpaperId, cropMode.name)
+        wallpaperEngine.invalidatePrepared()
     }
 
     suspend fun clearHistory() {
         historyDao.clearAll()
     }
 
-    suspend fun rotateToNext(triggerSource: TriggerSource): RotationResult =
-        wallpaperEngine.rotateToNext(triggerSource)
+    fun hasPreparedWallpaper(): Boolean = wallpaperEngine.hasPreparedWallpaper()
+
+    fun invalidatePrepared() = wallpaperEngine.invalidatePrepared()
+
+    suspend fun prepareNextWallpaper() = wallpaperEngine.prepareNextWallpaper()
+
+    suspend fun rotateToNext(
+        triggerSource: TriggerSource,
+        prewarmNextAfter: Boolean = true,
+        boostThreadPriority: Boolean = false
+    ): RotationResult = wallpaperEngine.rotateToNext(
+        triggerSource = triggerSource,
+        prewarmNextAfter = prewarmNextAfter,
+        boostThreadPriority = boostThreadPriority
+    )
 
     suspend fun applySpecific(wallpaperId: Long): RotationResult =
         wallpaperEngine.applySpecific(wallpaperId, TriggerSource.SET_NOW)
 
     suspend fun setEnabled(enabled: Boolean) = settingsDataStore.setEnabled(enabled)
-    suspend fun setRotationMode(mode: RotationMode) = settingsDataStore.setRotationMode(mode)
-    suspend fun setAvoidImmediateRepeat(avoid: Boolean) = settingsDataStore.setAvoidImmediateRepeat(avoid)
-    suspend fun setTargetScreen(target: TargetScreen) = settingsDataStore.setTargetScreen(target)
+    suspend fun setRotationMode(mode: RotationMode) {
+        settingsDataStore.setRotationMode(mode)
+        wallpaperEngine.invalidatePrepared()
+    }
+    suspend fun setAvoidImmediateRepeat(avoid: Boolean) {
+        settingsDataStore.setAvoidImmediateRepeat(avoid)
+        wallpaperEngine.invalidatePrepared()
+    }
+    suspend fun setTargetScreen(target: TargetScreen) {
+        settingsDataStore.setTargetScreen(target)
+        wallpaperEngine.invalidatePrepared()
+    }
     suspend fun setSwitchFrequency(freq: SwitchFrequency) = settingsDataStore.setSwitchFrequency(freq)
     suspend fun setTimedIntervalMinutes(minutes: Int) = settingsDataStore.setTimedIntervalMinutes(minutes)
     suspend fun setDefaultCropMode(mode: WallpaperCropMode) = settingsDataStore.setDefaultCropMode(mode)

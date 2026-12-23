@@ -133,6 +133,16 @@ fun SettingsScreen(
                     if (idx < SwitchFrequency.entries.lastIndex) SubtleDivider()
                 }
 
+                if (settings.switchFrequency == SwitchFrequency.EVERY_SCREEN_LOCK) {
+                    SubtleDivider()
+                    Text(
+                        text = "Tip: CycleLock pre-renders the next wallpaper ahead of time for an instant swap on lock. If your phone still repaints the lock screen briefly after waking, switch to \"Every Unlock (Zero Flash)\" with Lock Screen Only.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                    )
+                }
+
                 if (settings.switchFrequency == SwitchFrequency.TIMED_INTERVAL) {
                     SubtleDivider()
                     Column(

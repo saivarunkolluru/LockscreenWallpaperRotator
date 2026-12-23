@@ -17,6 +17,7 @@ import com.cyclelock.wallpapers.data.db.WallpaperEntity
 import com.cyclelock.wallpapers.data.model.WallpaperCropMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -132,12 +133,13 @@ class ImageCacheManager(private val context: Context) {
         if (streamOpener == null) {
             return@withContext Result.failure(IOException("Image source not found or unreadable"))
         }
+        val skipExif = hasReadableCacheFile(entity)
 
         try {
             val decoded = decodeSampledBitmap(streamOpener, safeW, safeH)
                 ?: return@withContext Result.failure(IOException("Failed to decode bitmap for ${entity.displayName}"))
 
-            val oriented = applyExifOrientation(streamOpener, decoded)
+            val oriented = if (skipExif) decoded else applyExifOrientation(streamOpener, decoded)
             val finalBitmap = transformToTarget(oriented, safeW, safeH, cropMode)
 
             if (oriented !== decoded && oriented !== finalBitmap) oriented.recycle()
@@ -161,6 +163,40 @@ class ImageCacheManager(private val context: Context) {
             Log.e(TAG, "Error loading wallpaper ${entity.displayName}", e)
             Result.failure(e)
         }
+    }
+
+    /**
+     * Pre-decodes, frames, and compresses a wallpaper once into JPEG bytes tailored to the exact
+     * screen resolution so WallpaperManager.setStream() can bypass slow synchronous PNG encoding.
+     */
+    suspend fun encodeForWallpaperStream(
+        entity: WallpaperEntity,
+        targetWidth: Int,
+        targetHeight: Int,
+        cropMode: WallpaperCropMode
+    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+        val bitmapResult = loadForWallpaper(entity, targetWidth, targetHeight, cropMode)
+        val bitmap = bitmapResult.getOrElse { return@withContext Result.failure(it) }
+        try {
+            val buffer = ByteArrayOutputStream(STREAM_INITIAL_BYTES)
+            val compressed = bitmap.compress(Bitmap.CompressFormat.JPEG, STREAM_JPEG_QUALITY, buffer)
+            if (!compressed) {
+                return@withContext Result.failure(IOException("Failed to encode JPEG stream for ${entity.displayName}"))
+            }
+            Result.success(buffer.toByteArray())
+        } catch (oom: OutOfMemoryError) {
+            Result.failure(IOException("Out of memory encoding ${entity.displayName}", oom))
+        } finally {
+            if (!bitmap.isRecycled) {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    private fun hasReadableCacheFile(entity: WallpaperEntity): Boolean {
+        val cachedPath = entity.cachedFilePath ?: return false
+        val file = File(cachedPath)
+        return file.exists() && file.canRead() && file.length() > 0L
     }
 
     private fun resolveStreamOpener(entity: WallpaperEntity): (() -> InputStream?)? {
@@ -356,5 +392,7 @@ class ImageCacheManager(private val context: Context) {
         private const val ASSET_URI_PREFIX = "file:///android_asset/"
         private const val MAX_CACHE_DIMENSION = 2400
         private const val CACHE_JPEG_QUALITY = 90
+        private const val STREAM_JPEG_QUALITY = 92
+        private const val STREAM_INITIAL_BYTES = 384 * 1024
     }
 }
