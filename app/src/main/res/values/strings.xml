@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CycleLock Wallpapers</string>
+    <string name="notification_channel_name">Wallpaper Rotation Service</string>
+    <string name="notification_channel_description">Keeps CycleLock listening for screen lock events so your lock screen updates instantly.</string>
+    <string name="notification_title_active">Lockscreen rotation active</string>
+    <string name="notification_action_skip">Next Wallpaper</string>
+    <string name="notification_action_pause">Pause</string>
+</resources>
